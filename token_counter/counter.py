@@ -69,3 +69,46 @@ def estimate_cost(prompt: str, model: str = "gpt-4o",
 def model_prices() -> dict:
     return {m: {"input_per_1k": p[0], "output_per_1k": p[1]}
             for m, p in PRICES.items()}
+
+
+# Approximate context windows (tokens), 2026-era models.
+CONTEXT_WINDOWS = {
+    "gpt-4o": 128000,
+    "haiku": 200000,
+    "sonnet": 200000,
+    "opus": 200000,
+    "gemini-pro": 1048576,
+}
+
+
+def token_types(prompt: str) -> dict:
+    """Categorize a prompt's estimated tokens by character class.
+
+    Returns {"words": n, "cjk_chars": n, "digits": n, "symbols": n,
+    "whitespace": n, "tokens": int} — why a prompt costs what it does.
+    """
+    cjk = len(re.findall(r'[\u4e00-\u9fff]', prompt))
+    digits = len(re.findall(r'[0-9]', prompt))
+    whitespace = len(re.findall(r'\s', prompt))
+    other = len(prompt) - cjk - digits - whitespace
+    return {"words": len(prompt.split()), "cjk_chars": cjk,
+            "digits": digits, "symbols": other, "whitespace": whitespace,
+            "tokens": count(prompt)}
+
+
+def check_budget(prompt: str, model: str = "gpt-4o",
+                 reserve_pct: float = 0.2) -> dict:
+    """Check a prompt against a model's context window.
+
+    *reserve_pct* keeps headroom for output tokens. Returns
+    {"model", "context_window", "tokens", "reserve_tokens",
+    "usable", "used_pct", "ok"}.
+    """
+    window = CONTEXT_WINDOWS.get(model, CONTEXT_WINDOWS["gpt-4o"])
+    tokens = count(prompt)
+    reserve = int(window * reserve_pct)
+    usable = window - reserve
+    used_pct = round(tokens / usable * 100, 2) if usable else 100.0
+    return {"model": model, "context_window": window, "tokens": tokens,
+            "reserve_tokens": reserve, "usable": usable,
+            "used_pct": used_pct, "ok": tokens <= usable}
