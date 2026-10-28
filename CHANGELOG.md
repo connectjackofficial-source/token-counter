@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 - 2026-10-28
+
+- `describe_limits()` — per-model context-window / max-output guardrails
+  for prompt builders
+- `table_csv()` — write a token report (rows of dicts) to CSV
+
 ## 0.3.0 - 2026-10-10
 
 - `count_messages()` chat-style counting with role weighting
