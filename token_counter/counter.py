@@ -112,3 +112,33 @@ def check_budget(prompt: str, model: str = "gpt-4o",
     return {"model": model, "context_window": window, "tokens": tokens,
             "reserve_tokens": reserve, "usable": usable,
             "used_pct": used_pct, "ok": tokens <= usable}
+
+
+def describe_limits() -> dict:
+    """Per-model max input/output heads-up for prompt builders.
+
+    Returns {model: {"context_window": n, "max_output": n,
+    "max_input_guess": n}} where max_output is a conservative 25% of the
+    window and max_input_guess the remaining budget — a quick guardrail
+    when composing long prompts by hand.
+    """
+    out = {}
+    for model, window in CONTEXT_WINDOWS.items():
+        max_out = int(window * 0.25)
+        out[model] = {"context_window": window, "max_output": max_out,
+                      "max_input_guess": window - max_out}
+    return out
+
+
+def table_csv(rows: list, path: str) -> str:
+    """Write a rows-of-dicts token report to CSV; returns the path."""
+    import csv
+    from pathlib import Path
+    keys = list(rows[0].keys()) if rows else []
+    out_path = Path(path)
+    with open(out_path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=keys)
+        writer.writeheader()
+        for r in rows:
+            writer.writerow({k: r.get(k, "") for k in keys})
+    return str(out_path)
