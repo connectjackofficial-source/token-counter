@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 - 2026-11-28
+
+- `trim_to_budget(prompt, model)` — cut a prompt down to the usable
+  context window with a marker, reporting how much was dropped
+- `batch_cost(prompts, model, output_ratio)` — size a batch job before
+  it runs: total input/output tokens, cost and per-prompt average
+
 ## 0.4.0 - 2026-10-28
 
 - `describe_limits()` — per-model context-window / max-output guardrails
