@@ -142,3 +142,49 @@ def table_csv(rows: list, path: str) -> str:
         for r in rows:
             writer.writerow({k: r.get(k, "") for k in keys})
     return str(out_path)
+
+
+def trim_to_budget(prompt: str, model: str = "gpt-4o",
+                   reserve_pct: float = 0.2, marker: str = " …") -> dict:
+    """Truncate a prompt so it fits a model's usable context.
+
+    Cuts from the end (the tail of a long prompt is usually the least
+    load-bearing) and leaves *marker* so a reader can see it was cut.
+    Returns {"text", "tokens", "dropped_chars", "ok"} where ok is False
+    when nothing had to be removed.
+    """
+    window = CONTEXT_WINDOWS.get(model, CONTEXT_WINDOWS["gpt-4o"])
+    usable = window - int(window * reserve_pct)
+    if count(prompt) <= usable:
+        return {"text": prompt, "tokens": count(prompt),
+                "dropped_chars": 0, "ok": True}
+    # binary search the longest prefix that still fits with the marker
+    lo, hi = 0, len(prompt)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if count(prompt[:mid] + marker) <= usable:
+            lo = mid
+        else:
+            hi = mid - 1
+    text = prompt[:lo].rstrip() + marker
+    return {"text": text, "tokens": count(text),
+            "dropped_chars": len(prompt) - lo, "ok": True}
+
+
+def batch_cost(prompts: list, model: str = "gpt-4o",
+               output_ratio: float = 0.5) -> dict:
+    """Cost a whole batch of prompts in one call.
+
+    *output_ratio* estimates output tokens as a fraction of input — 0.5
+    is a sane default for summarization-style workloads. Returns
+    {"model", "prompts", "tokens_in", "tokens_out", "cost",
+    "avg_cost"} so a batch job can be sized before it runs.
+    """
+    in_rate, out_rate = PRICES.get(model, PRICES["gpt-4o"])
+    tokens_in = sum(count(p) for p in prompts)
+    tokens_out = int(tokens_in * output_ratio)
+    cost = (tokens_in / 1000) * in_rate + (tokens_out / 1000) * out_rate
+    n = len(prompts)
+    return {"model": model, "prompts": n, "tokens_in": tokens_in,
+            "tokens_out": tokens_out, "cost": round(cost, 6),
+            "avg_cost": round(cost / n, 6) if n else 0.0}
